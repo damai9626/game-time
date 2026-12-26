@@ -1,0 +1,5 @@
+.DS_Store
+Game-Time-Backup-*.json
+Game-Time-*_to_*.pdf
+
+node_modules/

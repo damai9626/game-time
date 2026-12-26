@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Track Allen and Ethan’s daily and weekly game time.">
+  <meta name="theme-color" content="#f6f7f2">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="preload" href="./fonts/report-sc.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./styles.css">
+  <title>Game Time</title>
+</head>
+<body>
+  <header class="topbar">
+    <div class="page-width topbar-inner">
+      <a class="brand" href="#today">
+        <span class="brand-mark" aria-hidden="true"><i></i></span>
+        <span>Game Time</span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="#today">Today</a>
+        <a href="#history">History</a>
+        <a href="#report">Reports</a>
+      </nav>
+      <a class="settings-link" href="#settings"><span aria-hidden="true">⚙</span> <span>Settings</span></a>
+    </div>
+  </header>
+  <main id="main" class="page-width" tabindex="-1"></main>
+  <footer class="page-width page-footer">
+    <span><i aria-hidden="true"></i><span id="offline-status">Saved on this device</span></span>
+    <span>All times in US Eastern time</span>
+  </footer>
+  <div id="notice" class="notice" role="status" hidden></div>
+  <dialog id="modal" aria-labelledby="dialog-title"></dialog>
+  <noscript><p class="page-width">Enable JavaScript to use Game Time.</p></noscript>
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
