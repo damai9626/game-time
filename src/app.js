@@ -59,7 +59,7 @@ function render(now = Date.now()) {
   }
   if (view === 'today') {
     main.innerHTML = todayView(data, monday, currentDay);
-    updateToday(main, data, now, dashboard(data, now), monday);
+    updateToday(main, data, dashboard(data, now), monday);
   } else if (view === 'history') {
     main.innerHTML = historyView(data, monday, currentDay, now);
   } else if (view === 'report') {
@@ -98,7 +98,7 @@ function backup() {
   download(file, 'Game-Time-Backup-' + easternDay(now) + '.json');
 }
 
-function openDialog({title, body, submit = 'Save', accept, extra = '', onExtra, wide = false}) {
+function openDialog({title, body, submit = 'Save', accept, extra = '', onExtra, prepare, wide = false}) {
   if (dialog.open) dialog.close();
   dialog.classList.toggle('wide', wide);
   dialog.innerHTML = `<form class="dialog-inner">
@@ -132,6 +132,7 @@ function openDialog({title, body, submit = 'Save', accept, extra = '', onExtra, 
     }
   });
   if (onExtra && extra) form.querySelector('[data-extra]').onclick = () => { if (!pending) onExtra(form, error); };
+  prepare?.(form);
   dialog.showModal();
 }
 
@@ -221,7 +222,7 @@ async function tick() {
     }
   }
   if (easternDay(now) !== currentDay) render(now);
-  if (view === 'today' && !dataError) updateToday(main, data, now, dashboard(data, now), activeWeek(now));
+  if (view === 'today' && !dataError) updateToday(main, data, dashboard(data, now), activeWeek(now));
 }
 
 async function resume() {

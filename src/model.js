@@ -1,7 +1,7 @@
 import { MINUTE, WEEKDAYS, addDays, daysInWeek, easternDay, formatTime, wallTime, weekOf, weekday } from './time.js';
 
-export const APP_VERSION = '1.0.0';
-export const SCHEMA_VERSION = 1;
+export const APP_VERSION = '1.1.0';
+export const SCHEMA_VERSION = 2;
 export const PLAYER_IDS = ['allen', 'ethan'];
 export const RULE_KEYS = [...WEEKDAYS.map(name => name.toLowerCase()), 'holiday'];
 
@@ -14,15 +14,20 @@ export function createData() {
       opens: [960, 960, 960, 0, 960, 0, 0, 0][i],
       closes: [1140, 1140, 1140, 1140, 1140, 1200, 1140, 1200][i],
     }])),
-    holidays: {}, records: [], active: {}, pin: null,
+    dayOverrides: {}, records: [], active: {}, pin: null,
   };
 }
 
-export function ruleFor(data, day) {
-  const holiday = data.holidays[day] === true;
+export function ruleFor(data, day, override = data.dayOverrides[day]) {
+  const kind = override?.kind ?? 'default';
   const index = weekday(day);
-  const rule = data.rules[holiday ? 'holiday' : RULE_KEYS[index]];
-  return {...rule, holiday, movie: !holiday && index === 3 && !rule.minutes};
+  const rule = data.rules[kind === 'holiday' ? 'holiday' : RULE_KEYS[index]];
+  const minutes = kind === 'closed' ? 0 : kind === 'custom' ? override.minutes : rule.minutes;
+  return {...rule, minutes, kind, movie: kind === 'default' && index === 3 && !minutes};
+}
+
+export function validOverrideMinutes(minutes) {
+  return Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440;
 }
 
 export function weekStats(data, monday, now) {
@@ -56,6 +61,7 @@ function startBlock(data, player, date, totals, now) {
   if (data.active[player]) return 'A session is already in progress';
   const {day, rule} = date;
   if (rule.movie) return 'Movie Night';
+  if (rule.kind === 'closed') return 'No Game Day';
   if (!rule.minutes) return 'No gaming scheduled today';
   if (now < wallTime(day, rule.opens)) return 'Available after ' + formatTime(wallTime(day, rule.opens));
   if (now >= wallTime(day, rule.closes, {later: true})) return 'Gaming hours ended';
@@ -72,7 +78,7 @@ export function dashboard(data, now) {
   const upcoming = week.days.find(item => item.day > day && item.rule.minutes > 0);
   const nextDay = upcoming?.day ?? addDays(week.monday, 7);
   const nextRule = upcoming?.rule ?? ruleFor(data, nextDay);
-  const tomorrow = week.byDate.get(addDays(day, 1));
+  const tomorrow = ruleFor(data, addDays(day, 1));
   const users = {};
   for (const player of PLAYER_IDS) {
     const daily = today.users[player];
@@ -86,7 +92,7 @@ export function dashboard(data, now) {
       active,
     };
   }
-  return {day, today, nextDay, movieTomorrow: Boolean(tomorrow?.rule.movie), users, week};
+  return {day, today, nextDay, tomorrow, users, week};
 }
 
 export function startSession(data, player, now, id) {

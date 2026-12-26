@@ -3,6 +3,11 @@ import { WEEKDAYS, WEEKDAYS_ZH, addDays, duration, formatDate, weekLabel, weekda
 
 export const TITLES = ['WEEKLY GAME TIME', '每周游戏时间记录'];
 export const DATE_HEAD = 'Date / 日期';
+const DAY_NOTES = {
+  holiday: 'Holiday / 假日',
+  closed: 'No Game Day / 停玩日',
+  custom: 'Custom / 自定义',
+};
 
 export function reportData(data, monday, now) {
   const stats = weekStats(data, monday, now);
@@ -10,8 +15,8 @@ export function reportData(data, monday, now) {
   const rows = stats.days.map(({day, rule, users}) => ({
     label: WEEKDAYS_ZH[weekday(day)] + ' ' + WEEKDAYS[weekday(day)],
     detail: formatDate(day, {month: 'short', day: 'numeric'}),
-    note: rule.holiday ? 'Holiday / 假日' : rule.movie ? 'Movie Night / 电影之夜' : '',
-    values: values(player => rule.movie && !users[player].used ? '—' : duration(users[player].used)),
+    note: rule.movie ? 'Movie Night / 电影之夜' : DAY_NOTES[rule.kind] ?? '',
+    values: values(player => (rule.movie || rule.kind === 'closed') && !users[player].used ? '—' : duration(users[player].used)),
   }));
   const totals = [
     {label: 'Weekly Allowance', detail: '每周额度', values: values(() => duration(stats.allowance))},
