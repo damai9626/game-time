@@ -54,12 +54,9 @@ h1, h2, h3, p { margin: 0; }
 h1 { font-size: clamp(32px, 4vw, 48px); letter-spacing: -.067em; line-height: 1.06; font-weight: 760; }
 h2 { font-size: 21px; letter-spacing: -.035em; line-height: 1.2; }
 h3 { font-size: 17px; line-height: 1.2; }
-.hero { background: var(--forest); color: var(--white); min-height: 146px; border-radius: 24px; padding: 27px 32px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
-.hero-kicker { font-size: 12px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; color: var(--lime); margin-bottom: 8px; }
-.clock-panel { text-align: right; padding-left: 25px; border-left: 1px solid #ffffff32; }
-.live-clock { font-size: clamp(25px, 3.8vw, 40px); font-weight: 700; letter-spacing: -.07em; line-height: 1.06; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.clock-label { color: #d3e6dc; font-size: 12px; margin-top: 6px; white-space: nowrap; }
 .week-section { margin-top: 26px; }
+.week-section:first-child, .callout:first-child { margin-top: 0; }
+.week-section h1 { font-size: 21px; letter-spacing: -.035em; line-height: 1.2; }
 .section-bar, .view-heading, .card-head, .card-foot, .week-controls, .actions, .setting-row, .history-summary { display: flex; gap: 12px; align-items: center; }
 .section-bar, .view-heading, .card-head, .card-foot, .setting-row, .history-summary { justify-content: space-between; }
 .section-bar { margin-bottom: 12px; }
@@ -75,7 +72,7 @@ h3 { font-size: 17px; line-height: 1.2; }
 .calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 9px; }
 .day { text-align: left; min-width: 0; min-height: 109px; display: flex; flex-direction: column; gap: 3px; border: 1px solid var(--line); background: var(--white); color: var(--ink); border-radius: 15px; padding: 11px 13px; }
 .day:hover { box-shadow: inset 0 0 0 1px var(--green); }
-.day.is-movie, .day.is-closed { background: #eef0eb; }
+.day.is-closed { background: #eef0eb; }
 .day.is-holiday { background: var(--plum-soft); border-color: #e4d8eb; color: var(--plum); }
 .day.is-today { background: var(--lime); border-color: #a9c970; box-shadow: inset 0 0 0 1px #a9c970; }
 .day.is-today.is-holiday { border-color: #a383b5; background: #eadcf1; box-shadow: inset 0 0 0 1px #a383b5; }
@@ -147,7 +144,12 @@ dialog .actions { justify-content: flex-end; flex-wrap: wrap; margin-top: 16px; 
 .week-select { width: auto; max-width: 100%; font-size: 14px; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .checkbox { display: flex; align-items: center; gap: 8px; min-height: 44px; }
-.checkbox input { width: 19px; height: 19px; accent-color: var(--green); }
+.checkbox input { width: 19px; height: 19px; accent-color: var(--green); flex: none; }
+.day-options { min-width: 0; padding: 3px 0; margin: 8px 0; border: 0; }
+.day-options .checkbox { min-height: 42px; font-size: 14px; font-weight: 680; }
+.minute-stepper { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; gap: 6px; }
+.minute-stepper input { text-align: center; }
+.day-preview { display: block; margin-top: 10px; padding: 9px 11px; border-radius: 8px; background: var(--soft); color: var(--forest); font-size: 13px; font-weight: 700; }
 .form-error { color: var(--red); margin-top: 10px; font-size: 14px; font-weight: 650; }
 .rule-editor { display: grid; grid-template-columns: minmax(66px, 1fr) minmax(45px, .7fr) repeat(2, minmax(72px, 1fr)); gap: 4px 8px; align-items: center; font-size: 13px; }
 .rule-editor .field { margin: 0; }
@@ -183,18 +185,9 @@ dialog .actions { justify-content: flex-end; flex-wrap: wrap; margin-top: 16px; 
   .settings-link { min-width: 38px; justify-content: center; }
   .settings-link span:first-child { font-size: 20px; }
   main { padding-top: 16px; }
-  .hero { min-height: 111px; padding: 14px; gap: 9px; border-radius: 16px; }
-  .hero-kicker { font-size: 10px; margin-bottom: 4px; }
-  .hero h1 { font-size: clamp(22px, 5.9vw, 35px); letter-spacing: -.06em; }
-  .hero-weekday { display: block; }
-  .hero-comma { display: none; }
-  .hero-date { white-space: nowrap; }
-  .clock-panel { padding-left: 9px; }
-  .live-clock { font-size: clamp(22px, 5vw, 30px); }
-  .clock-label { font-size: 10px; }
   .week-section, .players-section { margin-top: 18px; }
   .section-bar { margin-bottom: 8px; gap: 5px; }
-  .section-bar h2 { font-size: 18px; }
+  .section-bar h1, .section-bar h2 { font-size: 18px; }
   .week-controls { gap: 3px; }
   .week-range { min-width: 99px; font-size: 11px; }
   .arrow { width: 34px; min-height: 40px; }
