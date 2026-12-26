@@ -188,6 +188,12 @@ main.addEventListener('change', event => {
   if (event.target.matches('[data-week-select]')) moveTo(event.target.value);
 });
 
+document.querySelector('.topbar').addEventListener('click', event => {
+  if (!event.target.closest('a[href="#today"]')) return;
+  selected = null;
+  if (view === 'today') render();
+});
+
 window.addEventListener('hashchange', () => {
   render();
   main.focus({preventScroll: true});
