@@ -1,4 +1,4 @@
-import { PLAYER_IDS, RULE_KEYS, createData, ruleFor, settleExpired } from './model.js';
+import { PLAYER_IDS, RULE_KEYS, createData, ruleFor, settleExpired, validOverrideMinutes } from './model.js';
 import { createPin, parseBackup, transact, validName, validRule, verifyPin } from './storage.js';
 import { WEEKDAYS, addDays, easternDay, formatDate, inputTime, parseTime, timestampInput, validDay, wallTime } from './time.js';
 import { escapeHTML as h, scheduleSummary } from './views.js';
@@ -22,6 +22,44 @@ function equalPin(values) {
 
 function timeField(label, key, value) {
   return field(label, key, `type="time" step="1" value="${value || ''}" required`);
+}
+
+const DAY_OPTIONS = {
+  default: 'Use regular schedule',
+  holiday: 'Holiday',
+  closed: 'No Game Day',
+  custom: 'Custom Allowance',
+};
+
+function readOverride(kind, minutes) {
+  if (kind === 'default') return null;
+  return kind === 'custom' ? {kind, minutes} : {kind};
+}
+
+function prepareDayForm(form, data, day) {
+  const minutes = form.elements.minutes;
+  const mode = form.elements.dayMode;
+  const controls = form.querySelector('[data-minutes]');
+  const summary = form.querySelector('output');
+  function update() {
+    const custom = mode.value === 'custom';
+    controls.hidden = !custom;
+    minutes.disabled = !custom;
+    const count = minutes.valueAsNumber;
+    const override = readOverride(mode.value, count);
+    summary.textContent = custom && !validOverrideMinutes(count)
+      ? 'Enter a whole number from 1 to 1440.'
+      : scheduleSummary(day, ruleFor(data, day, override));
+  }
+  form.addEventListener('input', update);
+  for (const button of controls.querySelectorAll('[data-step]')) {
+    button.addEventListener('click', () => {
+      const value = minutes.valueAsNumber || 0;
+      minutes.value = String(Math.min(1440, Math.max(1, value + Number(button.dataset.step))));
+      update();
+    });
+  }
+  update();
 }
 
 function validateRecord(data, original, values, now) {
@@ -64,7 +102,7 @@ export function adminActions({openDialog, getData, activeWeek, message, backup, 
     if (getData().pin) return;
     openDialog({
       title: 'Set your parent PIN',
-      body: '<p class="hint">Use this PIN for settings, holidays and changes to saved sessions.</p>'
+      body: '<p class="hint">Use this PIN for settings and changes to saved sessions.</p>'
         + pinField('Create a six-digit PIN', 'new-pin', 'new-password') + pinField('Confirm PIN', 'repeat-pin', 'new-password'),
       submit: 'Set PIN',
       async accept(values) {
@@ -124,29 +162,51 @@ export function adminActions({openDialog, getData, activeWeek, message, backup, 
 
   return {
     setup: () => setup(),
-    holiday: protectedAction(({day}) => {
+    'day-settings': protectedAction(({day}) => {
       const data = getData();
       if (!validDay(day)) return;
-      const isHoliday = Boolean(data.holidays[day]);
-      const regular = ruleFor({...data, holidays: {}}, day);
-      const holiday = ruleFor({...data, holidays: {[day]: true}}, day);
+      const original = data.dayOverrides[day] ?? null;
+      const mode = original?.kind ?? 'default';
+      const regular = ruleFor(data, day, null);
+      const minutes = original?.minutes ?? (regular.minutes || 90);
       const affected = current => current.records.some(record => record.day === day)
         || PLAYER_IDS.some(id => current.active[id]?.day === day);
       openDialog({
-        title: 'Holiday settings',
+        title: 'Day settings',
         body: `<h3>${formatDate(day, {weekday:'long',month:'long',day:'numeric',year:'numeric'})}</h3>
-          <p class="hint">Regular day · ${scheduleSummary(day, regular)}<br>Holiday · ${scheduleSummary(day, holiday)}</p>
-          <label class="field checkbox"><input type="checkbox" name="holiday" ${isHoliday ? 'checked' : ''}><span>Set as Holiday</span></label>`
+          <fieldset class="day-options">
+            <legend class="sr-only">Schedule for this date</legend>
+            ${Object.entries(DAY_OPTIONS).map(([value, label]) => `
+              <label class="checkbox"><input type="radio" name="dayMode" value="${value}" ${value === mode ? 'checked' : ''}>${label}</label>`).join('')}
+          </fieldset>
+          <div class="field" data-minutes hidden>
+            <label for="custom-minutes">Base minutes for each player</label>
+            <div class="minute-stepper">
+              <button type="button" class="button" data-step="-5" aria-label="Subtract 5 minutes">−5</button>
+              <input type="number" id="custom-minutes" name="minutes" inputmode="numeric" min="1" max="1440" value="${minutes}" required>
+              <button type="button" class="button" data-step="5" aria-label="Add 5 minutes">+5</button>
+            </div>
+          </div>
+          <output class="day-preview"></output>`
           + (affected(data) ? confirmField('Recalculate allowances for this date. Saved sessions and active timer deadlines stay as recorded.') : '')
           + pinField(),
+        prepare: form => prepareDayForm(form, data, day),
         accept: values => save(values, current => {
-          const enabled = values.has('holiday');
-          if (Boolean(current.holidays[day]) !== isHoliday) throw new Error('The holiday setting changed. Reopen this date to try again.');
-          if (enabled === isHoliday) return false;
-          if (affected(current) && !values.has('confirm')) throw new Error('This date now has a session. Reopen the holiday settings to confirm.');
-          if (enabled) current.holidays[day] = true;
-          else delete current.holidays[day];
-        }, 'Holiday settings saved.'),
+          const kind = values.get('dayMode');
+          const count = Number(values.get('minutes'));
+          if (!Object.hasOwn(DAY_OPTIONS, kind) || (kind === 'custom' && !validOverrideMinutes(count))) {
+            throw new Error('Choose a schedule and enter 1 to 1440 whole minutes for a custom allowance.');
+          }
+          const saved = current.dayOverrides[day] ?? null;
+          if (saved?.kind !== original?.kind || saved?.minutes !== original?.minutes) {
+            throw new Error('The day setting changed. Reopen this date to try again.');
+          }
+          const next = readOverride(kind, count);
+          if (next?.kind === saved?.kind && next?.minutes === saved?.minutes) return false;
+          if (affected(current) && !values.has('confirm')) throw new Error('This date now has a session. Reopen the day settings to confirm.');
+          if (next) current.dayOverrides[day] = next;
+          else delete current.dayOverrides[day];
+        }, 'Day settings saved.'),
       });
     }),
     edit: protectedAction(({record}) => {
@@ -233,7 +293,7 @@ export function adminActions({openDialog, getData, activeWeek, message, backup, 
     })),
     clear: protectedAction(() => openDialog({
       title: 'Clear all data?',
-      body: '<p class="hint">This permanently removes all timers, records, holidays and settings on this device.</p>'
+      body: '<p class="hint">This permanently removes all timers, records and settings on this device.</p>'
         + confirmField('Clear all Game Time data on this device.') + pinField(),
       submit: 'Clear all data',
       accept: values => save(values, () => ({replacement: createData()}), 'Game Time data cleared.'),

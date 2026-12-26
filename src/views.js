@@ -8,6 +8,9 @@ export function escapeHTML(value) {
 
 const h = escapeHTML;
 const longDate = day => formatDate(day, {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'});
+const dayLabel = rule => rule.movie ? 'Movie Night' : ({
+  holiday: 'Holiday', closed: 'No Game Day', custom: 'Custom',
+})[rule.kind] ?? (rule.minutes ? '' : 'Closed');
 
 export function weekControls(monday) {
   return `<div class="week-controls">
@@ -20,11 +23,11 @@ export function weekControls(monday) {
 function calendar(data, monday, today) {
   return `<div class="calendar" aria-label="Weekly calendar">${daysInWeek(monday).map(day => {
     const rule = ruleFor(data, day);
-    const label = rule.holiday ? 'Holiday' : rule.movie ? 'Movie Night' : !rule.minutes ? 'Closed' : '';
-    const className = rule.holiday ? 'is-holiday' : rule.movie ? 'is-movie' : !rule.minutes ? 'is-closed' : '';
+    const label = dayLabel(rule);
+    const className = rule.kind === 'holiday' ? 'is-holiday' : !rule.minutes ? 'is-closed' : '';
     const date = formatDate(day, {month: 'short'});
-    return `<button type="button" data-action="holiday" data-day="${day}" class="day ${className} ${day === today ? 'is-today' : ''}"
-      aria-label="${longDate(day)}, ${rule.minutes} minutes${label ? ', ' + label : ''}. Holiday settings."
+    return `<button type="button" data-action="day-settings" data-day="${day}" class="day ${className} ${day === today ? 'is-today' : ''}"
+      aria-label="${longDate(day)}, ${rule.minutes} minutes${label ? ', ' + label : ''}. Day settings."
       ${day === today ? 'aria-current="date"' : ''}>
       <span class="day-weekday">${WEEKDAYS[weekday(day)].slice(0, 3)}</span>
       <span class="day-date">${Number(day.slice(-2))} <span class="day-month">${date}</span></span>
@@ -54,13 +57,9 @@ function playerCard(data, player) {
 
 export function todayView(data, monday, today) {
   const liveWeek = monday === weekOf(today);
-  return `<section class="hero" aria-labelledby="today-title">
-    <div><p class="hero-kicker">Today in Eastern Time</p><h1 id="today-title"><span class="hero-weekday">${WEEKDAYS[weekday(today)]}<span class="hero-comma">, </span></span><span class="hero-date">${formatDate(today, {month:'long',day:'numeric'})}</span></h1></div>
-    <div class="clock-panel"><div class="live-clock" data-clock></div><p class="clock-label">New York · ${today.slice(0,4)}</p></div>
-  </section>
-  ${weekday(today) === 0 ? '<div class="callout"><strong>Last Week’s Report</strong><button class="button primary" data-action="last-report">View report ›</button></div>' : ''}
+  return `${weekday(today) === 0 ? '<div class="callout"><strong>Last Week’s Report</strong><button class="button primary" data-action="last-report">View report ›</button></div>' : ''}
   <section class="week-section" aria-labelledby="week-title">
-    <div class="section-bar"><h2 id="week-title">${liveWeek ? 'This week' : 'Calendar week'}</h2>${weekControls(monday)}</div>
+    <div class="section-bar"><h1 id="week-title">${liveWeek ? 'This week' : 'Calendar week'}</h1>${weekControls(monday)}</div>
     ${calendar(data, monday, today)}
   </section>
   <section class="players-section" aria-labelledby="players-title">
@@ -74,9 +73,9 @@ function setText(el, value) {
   if (el.textContent !== value) el.textContent = value;
 }
 
-export function updateToday(main, data, time, view, browsedWeek) {
-  setText(main.querySelector('[data-clock]'), formatTime(time));
+export function updateToday(main, data, view, browsedWeek) {
   const liveWeek = browsedWeek === view.week.monday;
+  const nextNote = view.tomorrow.minutes ? '' : `${WEEKDAYS[weekday(addDays(view.day, 1))]} · ${dayLabel(view.tomorrow)}`;
   for (const card of main.querySelectorAll('[data-player]')) {
     const id = card.dataset.player;
     const state = view.users[id];
@@ -87,8 +86,8 @@ export function updateToday(main, data, time, view, browsedWeek) {
     setText(items.today, duration(state.today, {remaining: true}));
     setText(items['next-label'], next + ' Available');
     setText(items.next, duration(state.next, {remaining: true}));
-    setText(items['next-note'], view.movieTomorrow ? 'Thursday · Movie Night' : '');
-    items['next-note'].hidden = !view.movieTomorrow;
+    setText(items['next-note'], nextNote);
+    items['next-note'].hidden = !nextNote;
     const reason = state.active ? 'Expected End Time · ' + formatTime(state.active.expected)
       : !liveWeek ? 'Viewing another week' : state.blocked || 'Closes at ' + formatTime(wallTime(view.day, view.today.rule.closes, {later: true}));
     setText(items.detail, reason);
@@ -111,7 +110,7 @@ function recordRow(record) {
 
 export function weekOptions(data, today, monday) {
   const weeks = new Set([weekOf(today), addDays(weekOf(today), -7), monday]);
-  for (const day of [...Object.keys(data.holidays), ...data.records.map(record => record.day)]) weeks.add(weekOf(day));
+  for (const day of [...Object.keys(data.dayOverrides), ...data.records.map(record => record.day)]) weeks.add(weekOf(day));
   return [...weeks].sort().reverse().map(week => `<option value="${week}" ${week === monday ? 'selected' : ''}>${weekLabel(week)}</option>`).join('');
 }
 
@@ -130,7 +129,7 @@ export function historyView(data, monday, today, now) {
   </section>
   ${stats.days.map(({day, rule, users}) => `<section class="panel">
     <div class="history-summary"><h2>${formatDate(day,{weekday:'long',month:'short',day:'numeric'})}</h2>
-      ${rule.holiday || rule.movie ? `<span class="tag ${rule.holiday ? 'holiday' : ''}">${rule.holiday ? 'Holiday' : 'Movie Night'}</span>` : ''}
+      ${dayLabel(rule) ? `<span class="tag ${rule.kind === 'holiday' ? 'holiday' : ''}">${dayLabel(rule)}</span>` : ''}
     </div>
     <div class="history-grid">${PLAYER_IDS.map(id => {
       const info = users[id];
@@ -182,7 +181,7 @@ export function settingsView(data) {
 }
 
 export function scheduleSummary(day, rule) {
-  if (!rule.minutes) return rule.movie ? '0 min · Movie Night' : '0 min · Closed';
+  if (!rule.minutes) return '0 min · ' + dayLabel(rule);
   const start = rule.opens ? formatTime(wallTime(day, rule.opens)) : 'Any time';
   return `${rule.minutes} min · ${start} to ${formatTime(wallTime(day, rule.closes, {later:true}))}`;
 }

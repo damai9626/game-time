@@ -1,4 +1,4 @@
-import { PLAYER_IDS, RULE_KEYS, SCHEMA_VERSION, createData, settleExpired } from './model.js';
+import { PLAYER_IDS, RULE_KEYS, SCHEMA_VERSION, createData, settleExpired, validOverrideMinutes } from './model.js';
 import { addDays, easternDay, validDay, wallTime } from './time.js';
 
 export const STORAGE_KEY = 'game-time.household';
@@ -38,7 +38,11 @@ export function validateData(data) {
   check(object(data) && data.schemaVersion === SCHEMA_VERSION, 'Unsupported data version.');
   check(object(data.players) && PLAYER_IDS.every(id => validName(data.players[id])), 'Invalid player names.');
   check(object(data.rules) && RULE_KEYS.every(key => validRule(data.rules[key])), 'Invalid game rules.');
-  check(object(data.holidays) && Object.entries(data.holidays).every(([date, value]) => validDay(date) && value === true), 'Invalid holiday dates.');
+  check(object(data.dayOverrides) && Object.entries(data.dayOverrides).every(([date, override]) => {
+    if (!validDay(date) || !object(override)) return false;
+    if (override.kind === 'custom') return validOverrideMinutes(override.minutes);
+    return ['holiday', 'closed'].includes(override.kind) && !Object.hasOwn(override, 'minutes');
+  }), 'Invalid day settings.');
   check(validPin(data.pin), 'Invalid PIN information.');
   check(Array.isArray(data.records) && object(data.active), 'Invalid session data.');
 
@@ -79,6 +83,18 @@ export function exportBackup(data, now) {
   return JSON.stringify({type: 'Game Time Backup', createdAt: new Date(now).toISOString(), data}, null, 2);
 }
 
+function readVersionedData(data) {
+  if (object(data) && data.schemaVersion === 1) {
+    const {holidays, ...original} = data;
+    check(object(holidays) && Object.entries(holidays).every(([date, value]) => validDay(date) && value === true), 'Invalid holiday dates.');
+    data = {
+      ...original, schemaVersion: 2,
+      dayOverrides: Object.fromEntries(Object.keys(holidays).map(date => [date, {kind: 'holiday'}])),
+    };
+  }
+  return validateData(data);
+}
+
 export function parseBackup(contents) {
   let backup;
   try {
@@ -88,7 +104,7 @@ export function parseBackup(contents) {
   }
   check(object(backup) && backup.type === 'Game Time Backup' && typeof backup.createdAt === 'string'
     && validTimestamp(Date.parse(backup.createdAt)), 'This file is not a Game Time backup.');
-  validateData(backup.data);
+  backup.data = readVersionedData(backup.data);
   return backup;
 }
 
@@ -119,8 +135,7 @@ export async function verifyPin(saved, pin) {
 export function loadData(storage = localStorage) {
   const raw = storage.getItem(STORAGE_KEY);
   if (raw === null) return createData();
-  // Add older version migrations here when a later schema is introduced.
-  return validateData(JSON.parse(raw));
+  return readVersionedData(JSON.parse(raw));
 }
 
 export async function transact(change, {storage = localStorage, now = Date.now, locks = globalThis.navigator?.locks} = {}) {
