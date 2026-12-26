@@ -4,7 +4,7 @@ Allen 和 Ethan 的家庭游戏时间记录。两人独立计时，所有日期�
 
 ## 快速使用
 
-1. 打开网站，在首页点 **Set PIN**，自行设置六位家长 PIN。
+1. 打开网站，点右上角齿轮，在 **Settings → Parent PIN** 点 **Set PIN**，自行设置六位家长 PIN。
 2. 允许游戏时，孩子在自己的卡片上点 **START**，玩完点 **END**。两人可以同时游戏。关页或锁屏后，再打开会恢复计时或按原截止时间补结算。
 3. 点日历中的日期，输入 PIN 后选择 **Holiday**、**No Game Day**、**Custom Allowance** 或恢复常规安排。自定义分钟数适用于两人，沿用该星期的常规开放与截止时间。点 **History** 查看每日记录和周汇总。
 4. 点 **Reports** 选周。**Export PDF** 直接下载单页 A4 文件，**Print** 打开浏览器打印对话框。每周一首页提供 **Last Week’s Report**。
