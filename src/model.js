@@ -1,6 +1,6 @@
 import { MINUTE, WEEKDAYS, addDays, daysInWeek, easternDay, formatTime, wallTime, weekOf, weekday } from './time.js';
 
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.1.1';
 export const SCHEMA_VERSION = 2;
 export const PLAYER_IDS = ['allen', 'ethan'];
 export const RULE_KEYS = [...WEEKDAYS.map(name => name.toLowerCase()), 'holiday'];
