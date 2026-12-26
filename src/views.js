@@ -65,8 +65,7 @@ export function todayView(data, monday, today) {
   <section class="players-section" aria-labelledby="players-title">
     <div class="section-bar"><h2 id="players-title">Game timers</h2><span class="players-subhead">${liveWeek ? '' : 'Return to this week to start'}</span>${liveWeek ? '' : '<button class="button" data-action="current">This week</button>'}</div>
     <div class="player-grid">${PLAYER_IDS.map(player => playerCard(data, player)).join('')}</div>
-  </section>
-  ${data.pin ? '' : '<div class="callout"><div><strong>Set up a parent PIN</strong><br>Protect settings and record edits with six digits.</div><button class="button" data-action="setup">Set PIN</button></div>'}`;
+  </section>`;
 }
 
 function setText(el, value) {
