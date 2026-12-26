@@ -54,11 +54,15 @@ const mark = value => console.log('PASS ' + value);
     await page.setViewportSize({width:1280,height:950});
     mark('Desktop and 390px mobile layout, US Eastern clock with device zone set to Shanghai');
 
+    assert.equal(await button('Set PIN').count(),0);
+    await link('Settings').click();
+    await page.getByRole('heading',{name:'Parent PIN',exact:true}).waitFor();
     await button('Set PIN').click();
     await form().getByLabel('Create a six-digit PIN').fill(pin);
     await form().getByLabel('Confirm PIN').fill(pin);
     await form().getByRole('button',{name:'Set PIN',exact:true}).click();
     await text('Parent PIN set.').waitFor();
+    await link('Today').click();
     await page.getByRole('button',{name:/Friday, January 8, 2027/}).click();
     await form().getByRole('radio',{name:'Holiday',exact:true}).check();
     await confirm('Save','Parent PIN','000001');
