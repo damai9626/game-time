@@ -70,7 +70,7 @@ test('05 · Wednesday’s 30 minutes rollover skips Movie Night', () => {
   record(data, WED, 240, 'allen', 12);
   const view = dashboard(data, minute(WED, 16));
   assert.equal(view.nextDay, FRI);
-  assert.equal(view.movieTomorrow, true);
+  assert.equal(view.tomorrow.movie, true);
   assert.equal(view.users.allen.next, 150 * MINUTE);
   assert.equal(state(data, THU).today, 0);
   assert.equal(state(data, FRI).today, 150 * MINUTE);
@@ -79,9 +79,9 @@ test('05 · Wednesday’s 30 minutes rollover skips Movie Night', () => {
 test('06 · Holiday Thursday receives Wednesday’s rollover', () => {
   const data = createData();
   record(data, WED, 240, 'allen', 12);
-  data.holidays[THU] = true;
+  data.dayOverrides[THU] = {kind: 'holiday'};
   const view = dashboard(data, minute(WED, 16));
-  assert.equal(view.movieTomorrow, false);
+  assert.equal(view.tomorrow.movie, false);
   assert.equal(view.nextDay, THU);
   assert.equal(state(data, THU, 8).today, 180 * MINUTE);
   assert.equal(startSession(data, 'allen', minute(THU, 8), 'holiday'), true);
@@ -114,7 +114,7 @@ test('09 · Ordinary game day settles at exactly 7 PM', () => {
 test('10 · Saturday and holidays settle at 8 PM Eastern', () => {
   for (const day of [SAT, THU]) {
     const data = createData();
-    data.holidays[THU] = true;
+    data.dayOverrides[THU] = {kind: 'holiday'};
     startSession(data, 'allen', minute(day, 14), 'cutoff');
     assert.equal(settleExpired(data, minute(day, 20) - 1), false);
     assert.equal(settleExpired(data, minute(day, 20)), true);
@@ -212,12 +212,12 @@ test('21 · An edited record recalculates the affected week only', () => {
 
 test('22 · Changing a holiday recalculates credits and preserves sessions and their deadline', () => {
   const data = createData();
-  data.holidays[THU] = true;
+  data.dayOverrides[THU] = {kind: 'holiday'};
   const saved = record(data, THU, 30, 'allen', 10);
   assert.equal(state(data, FRI).weekly, 810 * MINUTE);
   assert.equal(ruleFor(data, THU).closes, 1200);
   startSession(data, 'ethan', minute(THU, 17), 'holiday');
-  delete data.holidays[THU];
+  delete data.dayOverrides[THU];
   assert.equal(state(data, FRI).weekly, 660 * MINUTE);
   assert.equal(data.records[0], saved);
   assert.equal(data.active.ethan.cutoff, minute(THU, 20));
@@ -284,7 +284,7 @@ test('29 · Backup round-trips settings, PIN verifier, records and active timers
   const data = createData();
   data.players.allen = 'Alex';
   data.rules.friday.minutes = 135;
-  data.holidays[THU] = true;
+  data.dayOverrides[THU] = {kind: 'holiday'};
   data.pin = await createPin('726194');
   record(data, MON, 60);
   startSession(data, 'ethan', minute(MON, 16), 'active');
@@ -298,7 +298,7 @@ test('30 · Invalid JSON and invalid versioned records are rejected before any s
   const original = local.getItem(STORAGE_KEY);
   assert.throws(() => parseBackup('{broken'), /JSON/);
   assert.throws(() => parseBackup(exportBackup({...data, schemaVersion: 99}, Date.now())), /version/);
-  assert.throws(() => parseBackup(exportBackup({...data, holidays: {'2027-02-30': true}}, Date.now())), /holiday/i);
+  assert.throws(() => parseBackup(exportBackup({...data, dayOverrides: {'2027-02-30': {kind: 'closed'}}}, Date.now())), /day settings/i);
   assert.throws(() => parseBackup(exportBackup({...data, active: {allen: {...data.active.allen, cutoff: 0}}}, Date.now())), /timer/);
   assert.equal(local.getItem(STORAGE_KEY), original);
 });
@@ -349,4 +349,81 @@ test('40 · Startup reconciles every expired timer in a single persisted update'
   assert.deepEqual(after.active, {});
   assert.equal(after.records.length, 2);
   assert.ok(after.records.every(item => item.end === minute(MON, 19)));
+});
+
+test('No Game Day blocks new timers and carries credits and debt to the next game day', () => {
+  const data = createData();
+  record(data, MON, 60, 'allen');
+  record(data, MON, 120, 'ethan');
+  data.dayOverrides[TUE] = {kind: 'closed'};
+  const view = dashboard(data, minute(MON, 18));
+  assert.equal(view.tomorrow.kind, 'closed');
+  assert.equal(view.nextDay, WED);
+  assert.equal(state(data, TUE).blocked, 'No Game Day');
+  assert.equal(startSession(data, 'allen', minute(TUE, 16), 'closed'), false);
+  assert.equal(state(data, WED).today, 120 * MINUTE);
+  assert.equal(state(data, WED, 16, 'ethan').today, 60 * MINUTE);
+  assert.equal(weekStats(data, MON, minute(WED, 16)).allowance, 600 * MINUTE);
+  assert.equal(reportData(data, MON, minute(WED, 16)).rows[1].note, 'No Game Day / 停玩日');
+});
+
+test('Custom minutes replace the base allowance and keep the weekday window', () => {
+  const data = createData();
+  data.dayOverrides[MON] = {kind: 'custom', minutes: 40};
+  assert.equal(state(data, MON, 15).blocked, 'Available after 4:00 PM');
+  assert.equal(startSession(data, 'allen', minute(MON, 18, 50), 'custom'), true);
+  assert.equal(data.active.allen.expected, minute(MON, 19));
+  assert.equal(state(data, MON, 18, 'ethan').today, 40 * MINUTE);
+  assert.equal(weekStats(data, MON, minute(MON, 18)).allowance, 640 * MINUTE);
+  assert.equal(reportData(data, MON, minute(MON, 18)).rows[0].note, 'Custom / 自定义');
+  delete data.dayOverrides[MON];
+  assert.equal(state(data, MON, 18, 'ethan').today, 90 * MINUTE);
+});
+
+test('Closing a date with play recorded preserves the running deadline and includes actual usage', () => {
+  const data = createData();
+  record(data, MON, 20);
+  startSession(data, 'allen', minute(MON, 17), 'existing-timer');
+  const active = structuredClone(data.active.allen);
+  data.dayOverrides[MON] = {kind: 'closed'};
+  assert.equal(state(data, MON, 17).today, 0);
+  assert.equal(state(data, MON, 17, 'ethan').blocked, 'No Game Day');
+  assert.deepEqual(data.active.allen, active);
+  endSession(data, 'allen', minute(MON, 17, 30));
+  assert.equal(state(data, TUE).today, 40 * MINUTE);
+  assert.equal(reportData(data, MON, minute(TUE, 16)).rows[0].values[0], '50m');
+});
+
+test('Existing storage and a v1 backup migrate holidays, history, PIN and live timers', async () => {
+  const local = storage();
+  const {dayOverrides, ...data} = createData();
+  data.schemaVersion = 1;
+  data.holidays = {[THU]: true};
+  data.pin = await createPin('472863');
+  record(data, MON, 60);
+  data.active.ethan = {
+    id: 'live-v1', player: 'ethan', day: MON, start: minute(MON, 16),
+    cutoff: minute(MON, 19), expected: minute(MON, 17, 30),
+  };
+  local.setItem(STORAGE_KEY, JSON.stringify(data));
+  const migrated = loadData(local);
+  assert.equal(migrated.schemaVersion, 2);
+  assert.deepEqual(migrated.dayOverrides, {[THU]: {kind: 'holiday'}});
+  assert.deepEqual(migrated.records, data.records);
+  assert.deepEqual(migrated.active, data.active);
+  assert.deepEqual(migrated.pin, data.pin);
+  assert.deepEqual(parseBackup(exportBackup(data, minute(MON, 17))).data, migrated);
+  await transact(current => { current.dayOverrides[TUE] = {kind: 'custom', minutes: 35}; },
+    {storage: local, now: () => minute(MON, 17)});
+  assert.equal(JSON.parse(local.getItem(STORAGE_KEY)).schemaVersion, 2);
+  assert.deepEqual(loadData(local).dayOverrides, {[THU]: {kind: 'holiday'}, [TUE]: {kind: 'custom', minutes: 35}});
+});
+
+test('Backups reject invalid custom amounts and conflicting date options', () => {
+  for (const override of [{kind:'custom',minutes:0}, {kind:'custom',minutes:2.5}, {kind:'custom',minutes:1441},
+    {kind:'closed',minutes:90}, {kind:'invalid'}]) {
+    const data = createData();
+    data.dayOverrides[MON] = override;
+    assert.throws(() => parseBackup(exportBackup(data, Date.now())), /day settings/i);
+  }
 });
