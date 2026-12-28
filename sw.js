@@ -1,4 +1,4 @@
-const VERSION = '1.1.1';
+const VERSION = '1.1.2';
 const scope = self.registration.scope;
 const prefix = 'game-time:' + scope + ':';
 const cacheName = prefix + VERSION;
