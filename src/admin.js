@@ -1,4 +1,4 @@
-import { PLAYER_IDS, RULE_KEYS, createData, ruleFor, settleExpired, validOverrideMinutes } from './model.js';
+import { PLAYER_IDS, RULE_KEYS, createData, recalculateExpectedEnds, ruleFor, settleExpired, validOverrideMinutes } from './model.js';
 import { createPin, parseBackup, transact, validName, validRule, verifyPin } from './storage.js';
 import { WEEKDAYS, addDays, easternDay, formatDate, inputTime, parseTime, timestampInput, validDay, wallTime } from './time.js';
 import { escapeHTML as h, scheduleSummary } from './views.js';
@@ -150,12 +150,16 @@ export function adminActions({openDialog, getData, activeWeek, message, backup, 
         body: '<p class="hint">This removes the saved session and recalculates its week.</p>'
           + confirmField('Delete this session permanently.') + pinField(),
         submit: 'Delete session',
-        accept: values => save(values, current => current.records.splice(find(current), 1), 'Session deleted.'),
+        accept: values => save(values, current => {
+          const [deleted] = current.records.splice(find(current), 1);
+          recalculateExpectedEnds(current, deleted);
+        }, 'Session deleted.'),
       }),
       accept: values => save(values, (current, now) => {
         const record = validateRecord(current, original, values, now);
         if (original) current.records[find(current)] = record;
         else current.records.push(record);
+        recalculateExpectedEnds(current, record, original);
       }, original ? 'Session updated.' : 'Session added.'),
     });
   }

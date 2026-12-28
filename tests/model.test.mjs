@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import test from 'node:test';
 import {
-  createData, dashboard, endSession, ruleFor, settleExpired, startSession, weekStats,
+  createData, dashboard, endSession, recalculateExpectedEnds, ruleFor, settleExpired, startSession, weekStats,
 } from '../src/model.js';
 import { reportData } from '../src/report.js';
 import {
@@ -426,4 +426,39 @@ test('Backups reject invalid custom amounts and conflicting date options', () =>
     data.dayOverrides[MON] = override;
     assert.throws(() => parseBackup(exportBackup(data, Date.now())), /day settings/i);
   }
+});
+
+test('Adding missed time moves an active timer estimate earlier without changing its start or cutoff', () => {
+  const data = createData();
+  data.dayOverrides[MON] = {kind: 'holiday'};
+  startSession(data, 'allen', minute(MON, 11, 53.5), 'running');
+  startSession(data, 'ethan', minute(MON, 11, 53.5), 'other-player');
+  const original = {...data.active.allen};
+  const now = minute(MON, 12, 48);
+  const missed = record(data, MON, 12, 'allen', 11);
+  recalculateExpectedEnds(data, missed);
+  const {today, active} = dashboard(data, now).users.allen;
+  assert.equal(today, 83.5 * MINUTE);
+  assert.deepEqual(active, {...original, expected: minute(MON, 14, 11.5)});
+  assert.equal(data.active.ethan.expected, original.expected);
+
+  data.records = [];
+  recalculateExpectedEnds(data, missed);
+  assert.deepEqual(data.active.allen, original);
+});
+
+test('A history correction keeps the hard cutoff and supports a fully used allowance', () => {
+  const data = createData();
+  startSession(data, 'allen', minute(MON, 18, 45), 'near-cutoff');
+  const smaller = record(data, MON, 45);
+  recalculateExpectedEnds(data, smaller);
+  assert.equal(data.active.allen.expected, minute(MON, 19));
+
+  const larger = {...smaller, end: minute(MON, 17, 30), durationSeconds: 5400};
+  data.records = [larger];
+  recalculateExpectedEnds(data, smaller, larger);
+  assert.equal(data.active.allen.expected, data.active.allen.start);
+  assert.equal(data.active.allen.cutoff, minute(MON, 19));
+  assert.equal(state(data, MON, 18).today, 0);
+  assert.deepEqual(parseBackup(exportBackup(data, minute(MON, 18, 46))).data, data);
 });

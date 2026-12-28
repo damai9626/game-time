@@ -1,6 +1,6 @@
 import { MINUTE, WEEKDAYS, addDays, daysInWeek, easternDay, formatTime, wallTime, weekOf, weekday } from './time.js';
 
-export const APP_VERSION = '1.1.1';
+export const APP_VERSION = '1.1.2';
 export const SCHEMA_VERSION = 2;
 export const PLAYER_IDS = ['allen', 'ethan'];
 export const RULE_KEYS = [...WEEKDAYS.map(name => name.toLowerCase()), 'holiday'];
@@ -103,9 +103,27 @@ export function startSession(data, player, now, id) {
   const cutoff = wallTime(view.day, view.today.rule.closes, {later: true});
   data.active[player] = {
     id, player, day: view.day, start: now, cutoff,
-    expected: Math.min(cutoff, now + Math.min(state.today, state.weekly)),
+    expected: expectedEnd(now, cutoff, state.today, state.weekly),
   };
   return true;
+}
+
+function expectedEnd(start, cutoff, dailyBalance, weeklyBalance) {
+  return Math.min(cutoff, start + Math.max(0, Math.min(dailyBalance, weeklyBalance)));
+}
+
+export function recalculateExpectedEnds(data, ...changedRecords) {
+  for (const player of PLAYER_IDS) {
+    const active = data.active[player];
+    if (!active) continue;
+    const monday = weekOf(active.day);
+    if (!changedRecords.some(record => record?.player === player && weekOf(record.day) === monday)) continue;
+    // Calculate the corrected allowance before the running session has consumed any of it.
+    const week = weekStats(data, monday, active.start);
+    const date = week.byDate.get(active.day);
+    const dailyBalance = date.rule.minutes ? date.users[player].balance : 0;
+    active.expected = expectedEnd(active.start, active.cutoff, dailyBalance, week.totals[player].balance);
+  }
 }
 
 export function endSession(data, player, now, expectedId) {
