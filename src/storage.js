@@ -67,7 +67,7 @@ export function validateData(data) {
     readSession(record);
     check(player === record.player && validTimestamp(record.cutoff) && record.cutoff > record.start
       && easternDay(record.cutoff) === record.day && validTimestamp(record.expected)
-      && record.expected > record.start && record.expected <= record.cutoff, 'Invalid running timer.');
+      && record.expected >= record.start && record.expected <= record.cutoff, 'Invalid running timer.');
   }
   for (const list of Object.values(sessions)) {
     list.sort((a, b) => a.start - b.start);
