@@ -110,6 +110,42 @@ const mark = value => console.log('PASS ' + value);
     await button('START · Ethan').click();
     await button('END · Ethan').waitFor();
     assert.equal(Object.keys((await state()).active).length,2);
+
+    const allenCard = page.locator('[data-player="allen"]');
+    const expectAllenEnd = async value => {
+      await allenCard.getByText('Expected End Time · ' + value,{exact:true}).waitFor();
+    };
+    await expectAllenEnd('5:30 PM');
+    await link('History').click();
+    await button('+ Add session').click();
+    await form().getByLabel('Start',{exact:true}).fill('15:40:00');
+    await form().getByLabel('End',{exact:true}).fill('15:52:00');
+    await confirm('Save');
+    await form().waitFor({state:'hidden'});
+    await link('Today').click();
+    await expectAllenEnd('5:18 PM');
+    assert.equal(await allenCard.locator('[data-live="today"]').innerText(),'1h 18m');
+    await page.locator('[data-player="ethan"]').getByText('Expected End Time · 5:30 PM',{exact:true}).waitFor();
+
+    await link('History').click();
+    const editMissed = button('Edit session starting at 3:40 PM');
+    await editMissed.click();
+    await form().getByLabel('End',{exact:true}).fill('15:50:00');
+    await confirm('Save');
+    await form().waitFor({state:'hidden'});
+    await link('Today').click();
+    await expectAllenEnd('5:20 PM');
+
+    await link('History').click();
+    await editMissed.click();
+    await form().getByRole('button',{name:'Delete…'}).click();
+    await form().getByLabel('Delete this session permanently.').check();
+    await confirm('Delete session');
+    await form().waitFor({state:'hidden'});
+    await link('Today').click();
+    await expectAllenEnd('5:30 PM');
+    mark('History corrections update the running estimate only for the affected player');
+
     await page.reload();
     await button('END · Allen').waitFor();
     await button('END · Ethan').waitFor();
